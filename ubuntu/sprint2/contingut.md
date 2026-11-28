@@ -657,6 +657,72 @@ mkfs.ext4 disc.img
 
 ![Terminal formatant disc.img amb mkfs.ext4](captures/47-recuperacio-insebre-mkfs-ext4.png)
 
+Vaig muntar el disc i copiar-hi els tres fitxers, exactament igual que a
+la primera vegada:
+
+```
+sudo mkdir -p /mnt/prova
+sudo mount -o loop disc.img /mnt/prova
+sudo cp foto.jpg apunts.pdf notes.txt /mnt/prova/
+ls -l /mnt/prova
+```
+
+![Muntant disc.img i copiant-hi els tres fitxers originals, a l'ordinador de l'institut](captures/85-recuperacio-institut-mount-copy.png)
+
+Després el vaig desmuntar i reformatar, com si el volgués reutilitzar:
+
+```
+sudo umount /mnt/prova
+mkfs.ext4 -E nodiscard disc.img
+sudo mount -o loop disc.img /mnt/prova
+ls -l /mnt/prova
+sudo umount /mnt/prova
+```
+
+![Després de reformatar, el disc només ensenya lost+found](captures/86-recuperacio-institut-reformat-buit.png)
+
+Amb el disc buit d'índex, vaig llançar `photorec` i comparar els fitxers
+recuperats amb els hashes originals:
+
+```
+photorec /d recup /cmd disc.img options,fileopt,everything,enable,search
+sha256sum recup.*/* > /tmp/recup_inst.txt
+grep -f <(cut -d" " -f1 originals.sha) /tmp/recup_inst.txt
+```
+
+![grep trobant el hash de foto.jpg entre els fitxers recuperats, a l'ordinador de l'institut](captures/87-recuperacio-institut-hash-foto-trobada.png)
+
+En aquest ordinador `photorec` només ha creat una carpeta (`recup.1`, amb
+només 3 fitxers) en comptes de les sis plenes de falsos positius que vaig
+tenir al meu portàtil — cada disc té un historial de dades diferent i això
+canvia quants blocs buits es confonen amb capçaleres vàlides. Tot i així,
+el resultat és el mateix: el hash de `foto.jpg` torna a coincidir exacte
+(amb l'extensió canviada a `.webp`), i el d'`apunts.pdf` no hi surt enlloc.
+
+El text de `notes.txt` també es troba directament dins del disc:
+
+```
+strings disc.img | grep 'pizza amb pinya'
+```
+
+![strings i grep trobant la frase de notes.txt, a l'ordinador de l'institut](captures/88-recuperacio-institut-strings-grep-text.png)
+
+I, com a l'altre ordinador, després d'omplir `disc.img` de zeros ja no es
+troba ni el text ni cap fitxer que coincideixi amb els originals:
+
+```
+dd if=/dev/zero of=disc.img bs=1M count=200 conv=notrunc status=progress
+strings disc.img | grep -c 'pizza amb pinya'
+photorec /d recup /cmd disc.img options,fileopt,everything,enable,search
+grep -f <(cut -d" " -f1 originals.sha) /tmp/post_zero_inst.txt
+```
+
+![Després del zero-fill: 0 coincidències de text i cap fitxer recuperat coincideix amb els originals](captures/89-recuperacio-institut-zero-fill-res.png)
+
+La conclusió és la mateixa a les dues màquines: formatar només esborra
+l'índex (per això es podia recuperar tot), però el zero-fill sobreescriu
+les dades de veritat i ja no deixa res a recuperar.
+
 ## Gestió de processos
 
 Missió «El servidor va lent»: com a administrador d'un servidor Ubuntu, cal
