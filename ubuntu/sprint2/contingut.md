@@ -549,12 +549,75 @@ ls -d recup.*
 
 ![Terminal amb ls -d recup.* mostrant les carpetes recup.1 a recup.6](captures/07-recuperacio-ls-recup-carpetes.png)
 
-Encara em falta localitzar la foto i el PDF reals entre tots els falsos
-positius i comprovar amb `sha256sum` que són idèntics als originals, buscar
-el text de `notes.txt` directament dins del disc amb `strings | grep` (ja
-que `photorec` no reconeix fitxers de text sense capçalera), i finalment
-omplir tot el disc de zeros per comprovar que, aquesta vegada, ni `photorec`
-ni la cerca de text troben res.
+Per acabar, vaig tornar a muntar el disc (reformatant-lo de nou, com si
+tornés a començar) per deixar-ho tot ben documentat pas a pas:
+
+```
+sudo mount -o loop disc.img /mnt/prova
+sudo cp foto.jpg apunts.pdf notes.txt /mnt/prova/
+ls -l /mnt/prova
+```
+
+![Muntant disc.img de nou i copiant-hi els tres fitxers originals](captures/80-recuperacio-redo-mount-copy.png)
+
+```
+sudo umount /mnt/prova
+mkfs.ext4 -E nodiscard disc.img
+sudo mount -o loop disc.img /mnt/prova
+ls -l /mnt/prova
+sudo umount /mnt/prova
+```
+
+![Després de reformatar, el disc muntat només ensenya lost+found: l'índex ha desaparegut](captures/81-recuperacio-redo-reformat-buit.png)
+
+Amb el disc ja buit d'índex, vaig tornar a llançar `photorec` i vaig
+comparar cada fitxer recuperat amb els hashes originals, en comptes de
+mirar-los un per un a ull:
+
+```
+grep -f <(cut -d" " -f1 originals.sha) /tmp/recup_hashes.txt
+```
+
+![grep trobant el hash de foto.jpg entre els fitxers recuperats](captures/82-recuperacio-redo-hash-foto-trobada.png)
+
+El hash de `foto.jpg` coincideix exactament amb `recup.4/f0262352.webp`:
+`photorec` ha recuperat els bytes correctes, només que amb una extensió
+equivocada (`.webp` en lloc de `.jpg`, perquè ha confós la capçalera). En
+canvi, el hash d'`apunts.pdf` **no surt enlloc** entre els recuperats:
+el PDF no s'ha pogut recuperar, probablement perquè els seus blocs van
+quedar barrejats amb tants falsos positius que `photorec` no n'ha trobat
+mai la capçalera `%PDF` intacta.
+
+El text de `notes.txt` sí que es troba, encara que `photorec` no el
+reconegui com a fitxer (un `.txt` no té cap capçalera que el delati):
+buscant-lo directament dins del disc amb `strings`:
+
+```
+strings disc.img | grep 'pizza amb pinya'
+```
+
+![strings i grep trobant la frase de notes.txt directament dins del disc.img](captures/83-recuperacio-redo-strings-grep-text.png)
+
+Finalment, la prova que demostra per què cal esborrar de veritat un disc
+abans de llençar-lo o vendre'l: vaig omplir tot `disc.img` de zeros i vaig
+repetir les mateixes comprovacions:
+
+```
+dd if=/dev/zero of=disc.img bs=1M count=200 conv=notrunc status=progress
+strings disc.img | grep -c 'pizza amb pinya'
+photorec /d recup /cmd disc.img options,fileopt,everything,enable,search
+grep -f <(cut -d" " -f1 originals.sha) /tmp/post_zero.txt
+```
+
+![Després d'omplir el disc de zeros: 0 coincidències de text i cap fitxer recuperat coincideix amb els originals](captures/84-recuperacio-redo-zero-fill-res.png)
+
+`photorec` encara "troba" milers de fitxers, però només són blocs de
+zeros que torna a confondre amb capçaleres `.dovecot` (el mateix fals
+positiu d'abans) — cap d'ells coincideix amb els hashes originals, i la
+cerca de text ja no troba la frase enlloc. Això confirma la idea de tota
+la pràctica: formatar només esborra l'índex (per això es podia recuperar
+la foto i el text sencers), però omplir el disc de zeros de veritat
+sobreescriu les dades i aleshores ja no hi ha res a recuperar.
 
 També he instal·lat el paquet `testdisk` (que porta el `photorec`) en un
 altre ordinador, per tenir-lo a mà per si el faig servir en aquesta part:
