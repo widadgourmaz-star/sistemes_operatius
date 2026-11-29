@@ -825,6 +825,384 @@ Per acabar vaig matar tots els processos de la missió que encara quedaven
 amb `pkill 'minador|espia|backup_nocturn|descarrega'` i vaig comprovar amb
 `pgrep` que no en quedava cap.
 
+## Gestió d'usuaris i grups
+
+Missió «PixelForge» (1a part): aquesta setmana arriben treballadors nous a
+l'estudi i jo, com a administradora, he d'anar creant, modificant i
+esborrant usuaris i grups seguint una guia pas a pas, sense fer-ho tot a
+cop d'intuïció.
+
+Cada usuari té un nom, un número (**UID**, `0` és `root`, de l'1 al 999 són
+usuaris del sistema i a partir de 1000 són persones) i un grup principal.
+Un grup té un nom i un número (**GID**) i serveix per donar permisos a
+diverses persones alhora. Gairebé totes les ordres que toquen usuaris i
+grups necessiten `sudo`.
+
+**Nivell 0.** Abans de tocar res, vaig mirar qui era i on era:
+```
+whoami
+id
+grep widad /etc/passwd
+tail -5 /etc/passwd
+```
+
+![Terminal amb whoami, id, grep widad /etc/passwd i tail -5 /etc/passwd](captures/90-usuarisgrups-whoami-id-passwd.png)
+
+El meu UID és 1000 (sóc la primera usuària persona), i a `tail` surten
+usuaris de serveis amb UID per sota de 1000 (`vboxadd`, `mysql`, `sshd`),
+amb `/bin/false` o `/usr/sbin/nologin` com a shell perquè no són persones
+que hagin d'iniciar sessió.
+
+Després vaig comprovar qui pot llegir `/etc/shadow` (només `root`, amb
+`sudo`), qui és del grup `sudo`, i què hi ha a la carpeta model `/etc/skel`
+(els fitxers que es copien a cada usuari nou):
+```
+cat /etc/shadow
+sudo grep widad /etc/shadow
+getent group sudo
+ls -a /etc/skel
+```
+
+![cat /etc/shadow denegat, sudo grep mostrant la línia xifrada, getent group sudo i ls -a /etc/skel](captures/91-usuarisgrups-shadow-sudo-skel.png)
+
+Pel repte 0, vaig buscar el shell i la carpeta de `root` i el GID del grup
+`users`:
+```
+grep root /etc/passwd
+getent group users
+```
+
+![grep root /etc/passwd (shell /bin/bash, carpeta /root) i getent group users (GID 100)](captures/92-usuarisgrups-repte0-root-users.png)
+
+**Nivell 1.** Vaig crear la Núria amb `useradd` sense cap opció, per veure
+l'error que cal evitar: surt sense shell de debò (`/bin/sh`) i sense
+carpeta personal.
+```
+sudo useradd nuria
+grep nuria /etc/passwd
+ls /home
+```
+
+![useradd nuria sense opcions: shell /bin/sh i sense carpeta a /home](captures/93-usuarisgrups-nuria-correcta.png)
+
+La vaig esborrar i tornar a crear bé, amb carpeta (`-m`), shell `/bin/bash`
+(`-s`) i nom complet (`-c`), i li vaig posar la contrasenya de la missió:
+```
+sudo userdel nuria
+sudo useradd -m -s /bin/bash -c "Nuria Vidal" nuria
+sudo passwd nuria
+grep nuria /etc/passwd
+sudo ls -a /home/nuria
+```
+
+Amb en Pau vaig fer servir `adduser` en comptes de `useradd`: demana la
+contrasenya i el nom complet interactivament i ho crea tot sol (grup
+personal, carpeta, fitxers de `/etc/skel`):
+```
+sudo adduser pau
+```
+
+![adduser pau preguntant contrasenya i nom complet, confirmant amb S](captures/94-usuarisgrups-pau-adduser.png)
+
+En Marc el vaig tornar a crear amb `useradd -m -s /bin/bash -c`, ara que ja
+sabia quines opcions calien:
+```
+sudo useradd -m -s /bin/bash -c "Marc Soler" marc
+sudo passwd marc
+```
+
+![useradd i passwd per a en Marc](captures/95-usuarisgrups-marc-useradd.png)
+
+La Laia la vaig crear des de l'entorn gràfic (Configuració → Sistema →
+Usuaris → Afegeix un usuari), que per darrere fa exactament el mateix que
+`useradd -m`. Vaig comprovar els quatre usuaris junts:
+```
+getent passwd nuria pau marc laia
+ls /home
+```
+
+![getent passwd amb els quatre usuaris i ls /home mostrant les quatre carpetes](captures/96-usuarisgrups-captura2-nuria-pau-marc-laia.png)
+
+**Repte 1.** Vaig crear la Sara (dissenyadora de so) amb `useradd`, amb
+carpeta, shell i nom complet, i vaig comprovar que ja hi era amb els
+altres:
+```
+sudo useradd -m -s /bin/bash -c "Sara Ruiz" sara
+sudo passwd sara
+getent passwd nuria pau marc laia sara
+ls /home
+```
+
+![useradd de la Sara i getent passwd amb els cinc usuaris](captures/97-usuarisgrups-repte1-sara-useradd.png)
+
+**Nivell 2.** Vaig entrar com a Núria des del terminal amb `su -` (demana
+la contrasenya de la Núria, no la meva), vaig comprovar on era i vaig
+crear-hi un fitxer:
+```
+su - nuria
+whoami
+pwd
+touch primer_dia.txt
+ls -l
+exit
+```
+
+![su - nuria, whoami, pwd, ls -l i exit](captures/98-usuarisgrups-captura3-su-nuria.png)
+
+**Repte 2.** Vaig fer el mateix amb la Sara, creant `so_intro.wav`:
+```
+su - sara
+touch so_intro.wav
+ls -l
+exit
+```
+
+![su - sara, creació de so_intro.wav i ls -l mostrant-ne l'usuari i el grup](captures/99-usuarisgrups-repte2-sara-so-intro.png)
+
+**Nivell 3.** Vaig crear els grups dels departaments, un amb `groupadd` i
+l'altre amb `addgroup` (que avisa de quin GID ha triat), i vaig crear-ne un
+amb el nom mal escrit a propòsit (`progamadors`, sense la segona `r`):
+```
+sudo groupadd programadors
+sudo addgroup artistes
+sudo groupadd testers
+sudo addgroup becaris
+sudo groupadd progamadors
+tail -5 /etc/group
+```
+
+![tail -5 /etc/group amb els quatre grups bons i el grup mal escrit](captures/100-usuarisgrups-nivell3-grups-creats.png)
+
+El vaig esborrar i comprovar que ja no hi és:
+```
+sudo groupdel progamadors
+getent group progamadors
+```
+
+![groupdel del grup mal escrit, sense cap sortida de getent després](captures/101-usuarisgrups-nivell3-groupdel.png)
+
+**Repte 3.** Vaig crear el grup `musica` amb un GID concret (`-g 2000`),
+per a quan la Sara hi entrés:
+```
+sudo groupadd -g 2000 musica
+getent group musica
+```
+
+**Nivell 4.** Vaig anar afegint cada treballador al grup del seu
+departament, amb tres ordres diferents (`usermod -aG`, `gpasswd -a` i
+`adduser usuari grup`):
+```
+sudo usermod -aG programadors nuria
+groups nuria
+sudo gpasswd -a pau artistes
+sudo adduser marc testers
+sudo adduser laia becaris
+sudo gpasswd -a laia artistes
+```
+
+Després vaig provocar a posta l'error típic de `usermod -G` sense la `a`
+(«afegeix»): oblidar-la fa que es *substitueixin* tots els grups
+secundaris en comptes d'afegir-s'hi. Ho vaig arreglar tornant a fer
+`usermod -aG`, i vaig treure la Laia dels artistes perquè ja no els
+ajudava:
+```
+sudo usermod -G testers nuria
+groups nuria
+sudo usermod -aG programadors nuria
+groups nuria
+sudo gpasswd -d laia artistes
+getent group programadors artistes testers becaris
+```
+
+![L'error (nuria només a testers), l'arranjament amb -aG, i els quatre grups finals amb getent](captures/102-usuarisgrups-captura5-nivell4-grups.png)
+
+**Repte 4.** Amb una sola ordre `usermod -aG`, vaig afegir la Sara als
+grups `musica` i `artistes` alhora, separats per comes:
+```
+sudo usermod -aG musica,artistes sara
+id sara
+```
+
+![usermod -aG musica,artistes sara i id sara mostrant els dos grups nous](captures/103-usuarisgrups-repte4-sara-musica-artistes.png)
+
+**Nivell 5.** En Pau deixa el dibuix i passa a programar, així que li vaig
+canviar el **grup principal** (`usermod -g`, en minúscula): abans i
+després del canvi vaig entrar-hi i crear un fitxer, per veure que el grup
+principal és qui decideix de quin grup surt un fitxer nou.
+```
+id pau
+su - pau
+touch dibuix_abans.png
+ls -l
+exit
+sudo usermod -g programadors pau
+id pau
+```
+
+![id pau abans (grup pau) i després (grup programadors) del canvi](captures/104-usuarisgrups-nivell5-id-abans-despres.png)
+
+```
+su - pau
+touch codi_despres.py
+ls -l
+exit
+```
+
+![ls -l final dins de la carpeta d'en Pau](captures/105-usuarisgrups-nivell5-ls-final.png)
+
+Una cosa que no esperava: en aquesta màquina, `dibuix_abans.png` (creat
+*abans* de canviar el grup principal) va acabar sortint també com a
+`programadors` en lloc de quedar-se amb `pau`, cosa que vaig confirmar amb
+`stat` perquè no m'ho acabava de creure. Per la teoria, un canvi de grup
+principal no hauria d'afectar fitxers que ja existeixen, només els que es
+creen després — però aquí, cada cop que vaig tornar a entrar amb `su -`,
+els fitxers de la carpeta personal es van re-etiquetar amb el grup
+principal actual. Ho vaig reproduir dues vegades (amb en Pau i, més avall,
+amb la Sara) així que no va ser un error puntual, sinó un comportament
+real d'aquesta imatge d'Ubuntu que no acabo d'explicar-me del tot.
+
+**Repte 5.** Vaig fer el mateix amb la Sara, passant el seu grup principal
+a `musica`:
+```
+sudo usermod -g musica sara
+id sara
+su - sara
+touch cancio.wav
+ls -l
+exit
+```
+
+![id sara amb el nou grup principal musica, i ls -l amb cancio.wav i so_intro.wav tots dos de musica](captures/106-usuarisgrups-repte5-sara-musica.png)
+
+**Nivell 6.** El tràiler del joc s'ha filtrat i les sospites apunten a en
+Marc, així que he de bloquejar-li el compte mentre s'investiga. Primer
+vaig mirar l'estat (`P` de vàlida), el vaig bloquejar amb `passwd -l` i
+vaig mirar què canvia a `/etc/shadow` (apareix un `!` davant la contrasenya
+xifrada, que fa que mai pugui coincidir):
+```
+sudo passwd -S marc
+sudo passwd -l marc
+sudo passwd -S marc
+sudo grep marc /etc/shadow
+su - marc
+```
+
+![L'estat L, el ! davant la contrasenya a /etc/shadow, i su - marc fallant amb Fallo de autenticación](captures/107-usuarisgrups-captura7-bloquejat-shadow-fallo.png)
+
+La investigació demostra que és innocent, així que el vaig desbloquejar i
+vaig comprovar que ja pot tornar a entrar:
+```
+sudo passwd -u marc
+sudo passwd -S marc
+su - marc
+whoami
+exit
+```
+
+![passwd -u desbloquejant, l'estat P de nou, i su - marc entrant correctament](captures/108-usuarisgrups-captura7-desbloquejat.png)
+
+**Repte 6.** Vaig fer el mateix amb la Sara però amb l'altra família
+d'ordres, `usermod -L`/`usermod -U`, comprovant l'estat amb `passwd -S`
+després de cada una:
+```
+sudo usermod -L sara
+sudo passwd -S sara
+sudo usermod -U sara
+sudo passwd -S sara
+```
+
+![usermod -L (estat L) i usermod -U (estat P de nou) per a la Sara](captures/109-usuarisgrups-repte6-sara-bloqueig-usermod.png)
+
+**Nivell 7.** A partir d'ara els noms d'usuari han de ser la inicial del
+nom i el cognom, així que la Núria Vidal passa de `nuria` a `nvidal`. Vaig
+canviar primer el nom d'usuari (`usermod -l`), que no toca ni el grup
+personal ni la carpeta:
+```
+sudo usermod -l nvidal nuria
+id nvidal
+grep nvidal /etc/passwd
+```
+
+![id nvidal i grep: el nom ja és nvidal però el grup i la carpeta encara diuen nuria](captures/110-usuarisgrups-captura8-nvidal-abans.png)
+
+Després vaig canviar el nom del grup personal (`groupmod -n`) i moure la
+carpeta (`usermod -d ... -m`):
+```
+sudo groupmod -n nvidal nuria
+sudo usermod -d /home/nvidal -m nvidal
+id nvidal
+ls -l /home
+```
+
+![id nvidal ja amb tot quadrant, i ls -l /home amb la carpeta nvidal](captures/111-usuarisgrups-captura8-nvidal-despres.png)
+
+I vaig comprovar que encara podia entrar amb el mateix nom nou i la
+mateixa contrasenya:
+```
+su - nvidal
+whoami
+exit
+```
+
+![su - nvidal entrant correctament i whoami confirmant-ho](captures/112-usuarisgrups-captura8-su-nvidal.png)
+
+**Repte 7.** En Marc ha estat ascendit, així que li vaig canviar el nom
+complet amb `usermod -c`:
+```
+sudo usermod -c "Marc Soler cap de testers" marc
+grep marc /etc/passwd
+```
+
+![usermod -c canviant el comentari, i grep marc /etc/passwd confirmant el nom nou](captures/113-usuarisgrups-repte7-marc-nom-complet.png)
+
+**Nivell 8.** La Laia acaba les pràctiques. Vaig esborrar-la sense `-r`
+primer, per veure què passa amb la seva carpeta: es queda òrfena, amb el
+propietari mostrat com un número en lloc d'un nom, perquè l'usuari ja no
+existeix:
+```
+ls -l /home
+sudo userdel laia
+ls -l /home
+```
+
+![ls -l /home abans i després de userdel sense -r: la carpeta laia passa a mostrar el propietari com a 1006](captures/114-usuarisgrups-nivell8-userdel-laia-orfe.png)
+
+Vaig esborrar la carpeta òrfena i el grup `becaris` (que ja no calia), i
+vaig comprovar l'estat final de la missió:
+```
+sudo rm -r /home/laia
+sudo delgroup becaris
+getent group becaris
+getent passwd nvidal pau marc
+getent group programadors artistes testers
+```
+
+![delgroup becaris sense sortida de getent, i la comprovació final amb els tres usuaris i els tres grups](captures/115-usuarisgrups-nivell8-comprovacio-final.png)
+
+**Repte 8.** Vaig provar d'esborrar el grup `musica` amb `groupdel` i, tal
+com avisava la pista, no m'ho va deixar fer: és el grup *principal* de la
+Sara, i no es pot esborrar el grup principal d'algú que encara existeix.
+```
+sudo groupdel musica
+```
+
+![groupdel musica fallant amb «no se pudo eliminar el grupo primario del usuario «sara»»](captures/116-usuarisgrups-repte8-error-groupdel.png)
+
+Per solucionar-ho (seguint la pista del repte 5), vaig tornar a posar el
+grup personal de la Sara com a grup principal, i llavors sí que es va
+poder esborrar `musica`:
+```
+sudo usermod -g sara sara
+sudo groupdel musica
+getent group musica
+```
+
+![usermod -g sara sara, i groupdel musica ja sense error, sense sortida de getent](captures/117-usuarisgrups-repte8-groupdel-arranjat.png)
+
+Amb això la missió PixelForge d'usuaris i grups queda acabada: tres
+usuaris finals (`nvidal`, `pau`, `marc`) i tres grups (`programadors`,
+`artistes`, `testers`), llestos per a la pràctica de permisos.
+
 ## Gestió de permisos
 
 Missió «PixelForge» (3a part): a l'estudi de videojocs tothom pot llegir i
