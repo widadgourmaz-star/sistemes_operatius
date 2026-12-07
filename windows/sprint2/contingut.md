@@ -376,3 +376,113 @@ en que el Visor de seguretat gràfic mostra les herències clarament. Ubuntu
 guanya en que `chmod`/`chown`/`setfacl` és portàtil a qualsevol sistema Unix
 i no cal recordar sintaxis específiques de cada cmdlet; a més, `getfacl` mostra
 l'ACL en un format molt llegible.
+
+### Assalt 5 · Còpies i tasques programades
+
+**Concepte clau:** a Windows, `robocopy /MIR` fa el mateix que `rsync -a --delete`
+d'Ubuntu: copia l'arbre sencer i **esborra del destí** el que ja no hi ha a
+l'origen. L'opció `/L` és el `--dry-run`: mostra el que faria sense fer res.
+El Programador de tasques és l'equivalent de `cron`, però amb una sola interfície
+per a cron i anacron alhora (casella "Ejecutar lo antes posible si no hubo
+inicio programado").
+
+**Primera còpia mirall.** Vaig crear la carpeta de destí i vaig fer la primera
+còpia de `C:\PixelForge` a `G:\copies\pixelforge`:
+
+```
+mkdir G:\copies
+robocopy C:\PixelForge G:\copies\pixelforge /MIR
+```
+
+La primera execució crea l'estructura de directoris i copia tots els fitxers.
+La segona execució no copia res perquè no ha canviat res (`No coincidencia`).
+
+**Simulació d'una pèrdua accidental.** Vaig esborrar `ona.txt` de l'original:
+
+```
+Remove-Item C:\PixelForge\art\ona.txt
+```
+
+**Verificació en sec** (`/L` = dry-run, com `rsync --dry-run`). Vaig comprovar
+sense modificar res que `ona.txt` apareixeria com a fitxer EXTRA a la còpia:
+
+```
+robocopy C:\PixelForge G:\copies\pixelforge /MIR /L
+```
+
+```
+*Archivo EXTRA     5     ona.txt
+```
+
+**Restauració des de la còpia.** Vaig recuperar el fitxer esborrat:
+
+```
+robocopy G:\copies\pixelforge\art C:\PixelForge\art ona.txt
+```
+
+![Sortida del dry-run amb *Archivo EXTRA ona.txt (si executéssim /MIR real l'esborraria de la còpia)](captures/08-duel-assalt5-extra-restore.png)
+
+**Tasca programada.** Vaig crear la tasca "Copia de la nit" amb PowerShell:
+
+```powershell
+$a = New-ScheduledTaskAction -Execute robocopy `
+     -Argument "C:\PixelForge G:\copies\pixelforge /MIR /LOG+:G:\copies\copia.log"
+$t = New-ScheduledTaskTrigger -Daily -At 2am
+$s = New-ScheduledTaskSettingsSet -StartWhenAvailable
+Register-ScheduledTask -TaskName "Copia de la nit" -Action $a -Trigger $t -Settings $s -Force
+```
+
+L'opció `-StartWhenAvailable` és l'equivalent de l'`anacron`: si el PC estava
+apagat a les 2h, la tasca s'executa en engegar-lo.
+L'opció `/LOG+:` afegeix el resultat de cada còpia al final d'un registre.
+
+**Execució manual i verificació del registre.**
+
+```powershell
+Start-ScheduledTask -TaskName "Copia de la nit"
+Get-Content G:\copies\copia.log -Tail 8
+```
+
+**Obrir la porta 5.**
+
+```
+powershell -ExecutionPolicy Bypass -File C:\duel\porta.ps1 5
+```
+
+```
+Porta 5 oberta. Clau de l'assalt 5 = BRO
+```
+
+**Cinquena clau guanyada: `BRO`.**
+
+![Porta 5 oberta; a dalt, confirmació que el script comprova G:\copies\copia.log i StartWhenAvailable](captures/09-duel-assalt5-porta.png)
+
+#### Marcador de l'assalt 5
+
+Windows guanya en que una sola eina fa de cron i d'anacron, i a més pot
+engegar una tasca en iniciar sessió o quan passa un esdeveniment, amb un
+historial a la vista. Ubuntu guanya en que una tasca de cron és una línia de
+text, fàcil de copiar a un altre servidor, i que `rsync` copia directament a
+una altra màquina per SSH.
+
+### La porta final
+
+Amb les cinc portes obertes, vaig executar la porta 6 per obtenir la frase secreta:
+
+```
+powershell -ExecutionPolicy Bypass -File C:\duel\porta.ps1 6
+```
+
+```
+Clau de l'assalt 1 = +1000
+Clau de l'assalt 2 = D'AURA
+Clau de l'assalt 3 = DUEL
+Clau de l'assalt 4 = SUPERAT
+Clau de l'assalt 5 = BRO
+Ultima missio. Envieu una captura d'aquesta finestra a mireiaconsarnau@iesebre.com
+amb la frase secreta a l'assumpte i el vostre nom al missatge.
+```
+
+**Frase secreta: `+1000 D'AURA DUEL SUPERAT BRO`**
+
+![Les cinc claus i la frase secreta final revelada per la porta 6](captures/09-duel-assalt5-porta-final.png)
