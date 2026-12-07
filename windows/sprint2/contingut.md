@@ -182,10 +182,10 @@ powershell -ExecutionPolicy Bypass -File C:\duel\porta.ps1 2
 ```
 
 ```
-Porta 2 oberta. Clau de l'assalt 2 = ????
+Porta 2 oberta. Clau de l'assalt 2 = D'AURA
 ```
 
-**Segona clau guanyada: `????`.**
+**Segona clau guanyada: `D'AURA`.**
 
 ![Hashes dels originals i dels fitxers recuperats iguals, i la porta 2 oberta](captures/04-duel-assalt2-hashes-porta.png)
 
@@ -220,3 +220,75 @@ Windows guanya en que el format complet esborra les dades de veritat sense cap
 ordre addicional: n'hi ha prou de desmarcar un tiquet. Ubuntu guanya en que
 totes les eines (`dd`, `strings`, `sha256sum`) ja estan al sistema sense haver
 de descarregar res; a Windows hem hagut de baixar TestDisk d'una web externa.
+
+### Assalt 3 · Particions i sistemes de fitxers
+
+**Concepte clau:** a Windows, igual que a Ubuntu amb `/var/particio2`, un volum
+NTFS es pot muntar dins d'una **carpeta buida** en lloc de tenir una lletra de
+unitat. La mida dels clústers (blocs d'assignació) determina quan espai ocupa
+cada fitxer: amb clústers de 64 KiB, un fitxer de 3.000 bytes ocupa 64 KB en
+disc; amb clústers de 4 KiB, el mateix fitxer ocupa 4 KB.
+
+**Creació del punt de muntatge.** Vaig crear la carpeta on muntaré el volum:
+
+```
+mkdir C:\duel\radiologia
+```
+
+**Muntatge de RADIOLOGIA.** A l'Administración de discos ja existia la partició
+RADIOLOGIA (408 MB NTFS, formatada amb clústers de 64 KiB). Amb `diskpart` vaig
+assignar-li el punt de muntatge:
+
+```
+diskpart
+select volume 7
+assign mount=C:\duel\radiologia
+exit
+```
+
+**Verificació dels clústers.** Amb `fsutil` vaig comprovar que la mida del
+clúster és realment de 65.536 bytes (64 KiB):
+
+```
+fsutil fsinfo ntfsinfo C:\duel\radiologia\
+```
+
+La línia clau de la sortida:
+
+```
+Bytes por clúster :         65536 (64 KB)
+```
+
+**Comparació de mida en disc.** Vaig crear un fitxer de prova de 3.000 bytes
+al volum RADIOLOGIA i el vaig copiar a PROVES (G:), que té clústers de 4 KiB:
+
+```
+fsutil file createnew C:\duel\radiologia\informe.txt 3000
+copy C:\duel\radiologia\informe.txt G:\
+```
+
+A les Propiedades de l'Explorador, els dos fitxers mostren **Tamaño: 3.000 bytes**,
+però el **Tamaño en disco** és diferent: 4 KB a PROVES (clústers de 4 KiB) i
+64 KB a RADIOLOGIA (clústers de 64 KiB). És l'equivalent del que Ubuntu fa amb
+`du` i els blocs de 4 KiB del sistema de fitxers ext4.
+
+**Obrir la porta 3.**
+
+```
+powershell -ExecutionPolicy Bypass -File C:\duel\porta.ps1 3
+```
+
+```
+Porta 3 oberta. Clau de l'assalt 3 = DUEL
+```
+
+**Tercera clau guanyada: `DUEL`.**
+
+![Bytes por clúster 65536, informe.txt creat i copiat, i la porta 3 oberta](captures/06-duel-assalt3-blocksize-porta.png)
+
+#### Marcador de l'assalt 3
+
+Windows guanya en poder encongir un volum i crear-ne un de nou des d'un assistent
+gràfic sense desmuntar res. Ubuntu guanya en que llegeix i escriu NTFS sense cap
+configuració addicional; a Windows no es pot muntar un disc ext4 sense eines
+de tercers.
