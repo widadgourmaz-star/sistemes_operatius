@@ -292,3 +292,87 @@ Windows guanya en poder encongir un volum i crear-ne un de nou des d'un assisten
 gràfic sense desmuntar res. Ubuntu guanya en que llegeix i escriu NTFS sense cap
 configuració addicional; a Windows no es pot muntar un disc ext4 sense eines
 de tercers.
+
+### Assalt 4 · Usuaris i permisos
+
+**Concepte clau:** a Windows, igual que a Ubuntu amb `chmod`/`chown`, els permisos
+NTFS es gestionen amb `icacls`. La diferència clau és que a Windows es pot
+**trencar l'herència** (`/inheritance:r`) d'una carpeta i assignar llistes de
+control d'accés (ACL) totalment personalitzades. Els permisos `(OI)(CI)` fan que
+s'apliquin als objectes i als contenidors fills, com els bits de directori `r`/`x`
+de Unix.
+
+**Creació dels usuaris.** Vaig crear dos usuaris nous amb contrasenya `Pixel.2026`:
+
+```
+net user ona Pixel.2026 /add
+net user pau Pixel.2026 /add
+```
+
+**Creació del grup i assignació.** Vaig crear el grup `artistes` i hi vaig afegir
+l'`ona` (però **no** el `pau`, tal com demana el repte):
+
+```
+net localgroup artistes /add
+net localgroup artistes ona /add
+```
+
+**Creació de les carpetes PixelForge.** Vaig crear l'estructura de carpetes:
+
+```
+mkdir C:\PixelForge
+mkdir C:\PixelForge\art
+```
+
+**Trencar l'herència i configurar l'ACL.** Vaig eliminar tots els permisos heretats
+i afegir els tres ACE necessaris:
+
+```
+icacls C:\PixelForge\art /inheritance:r
+icacls C:\PixelForge\art /grant "artistes:(OI)(CI)(M)"
+icacls C:\PixelForge\art /grant "NT AUTHORITY\SYSTEM:(OI)(CI)(F)"
+icacls C:\PixelForge\art /grant "BUILTIN\Administradores:(OI)(CI)(F)"
+```
+
+L'opció `/inheritance:r` elimina tots els ACE heretats del pare (Usuaris i
+Usuaris Autenticats queden fora), i les tres ordres `/grant` creen ACE nous:
+el grup `artistes` rep permisos de **Modificació** (`M`), mentre que SYSTEM
+i els Administradors reben **Control total** (`F`). Tant `(OI)` com `(CI)`
+fan que els permisos es propaguin a fitxers i subcarpetes.
+
+**Verificació de l'ACL resultant.**
+
+```
+icacls C:\PixelForge\art
+```
+
+```
+C:\PixelForge\art BUILTIN\Administradores:(OI)(CI)(F)
+                   NT AUTHORITY\SYSTEM:(OI)(CI)(F)
+                   DESKTOP-TI4JRBU\artistes:(OI)(CI)(M)
+```
+
+Exactament els tres ACE demanats, sense cap entrada d'Usuaris ni Usuaris
+Autenticats.
+
+**Obrir la porta 4.**
+
+```
+powershell -ExecutionPolicy Bypass -File C:\duel\porta.ps1 4
+```
+
+```
+Porta 4 oberta. Clau de l'assalt 4 = SUPERAT
+```
+
+**Quarta clau guanyada: `SUPERAT`.**
+
+![ACL de C:\PixelForge\art amb artistes (M), SYSTEM (F) i Admins (F), i porta 4 oberta](captures/07-duel-assalt4-icacls-porta.png)
+
+#### Marcador de l'assalt 4
+
+Windows guanya en que `icacls` permet ACL molt granulars (OI, CI, IO, NP…) i
+en que el Visor de seguretat gràfic mostra les herències clarament. Ubuntu
+guanya en que `chmod`/`chown`/`setfacl` és portàtil a qualsevol sistema Unix
+i no cal recordar sintaxis específiques de cada cmdlet; a més, `getfacl` mostra
+l'ACL en un format molt llegible.
