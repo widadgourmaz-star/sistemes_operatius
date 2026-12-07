@@ -132,3 +132,91 @@ cada programa a l'arrencada, que és molt més visual que mirar
 ordres curtes des del terminal, i en `nohup` / `disown` per deixar un
 procés corrent encara que es tanqui el terminal (a Windows cal un
 servei o una tasca programada per aconseguir el mateix).
+
+### Assalt 2 · Formateig
+
+**Concepte clau:** a Windows, igual que a Ubuntu, un **format ràpid** només
+esborra l'índex (la taula de fitxers, l'MFT), de manera que les dades segueixen
+físicament al disc i es poden recuperar. Un **format complet** sobreescriu tot
+el disc amb zeros i ja no es pot recuperar res. Ho vaig comprovar amb
+**QPhotoRec** (la versió gràfica de PhotoRec, de la suite TestDisk) en tots dos
+casos.
+
+**Preparació dels fitxers de prova.** Vaig copiar `foto.jpg` i `apunts.pdf` a
+la unitat `G:` amb l'Explorador de fitxers, i vaig calcular els seus hashes
+SHA-256 amb PowerShell, desant-los a `originals.txt` per poder-los comparar
+més endavant:
+
+```powershell
+Get-FileHash G:\* | Select-Object Hash, Path | Out-File C:\duel\originals.txt
+Get-Content C:\duel\originals.txt
+```
+
+**Format ràpid.** A l'Explorador vaig fer clic dret sobre `PROVES (G:)`, vaig
+triar **Formatear...**, vaig deixar marcat **Formato rápido** i vaig prémer
+**Iniciar**. La unitat queda buida en uns instants: igual que `mkfs.ext4` a
+Ubuntu, el format ràpid esborra l'índex però no les dades.
+
+**Recuperació amb QPhotoRec.** Vaig descarregar TestDisk per a Windows
+(`testdisk-7.2.win64.zip`), el vaig descomprimir a `C:\duel` i vaig executar
+`qphotorec_win.exe` com a administrador. Dins del programa vaig seleccionar el
+disc d'1 GB, la partició NTFS, el tipus **FAT/NTFS/HFS+/ReiserFS...**, l'opció
+**Whole** (que llegeix tota la partició) i la carpeta de destí `C:\duel`.
+Vaig prémer **Search**.
+
+Quan va acabar, vaig comprovar els hashes dels fitxers recuperats:
+
+```powershell
+Get-FileHash C:\duel\recup_dir.1\* | Select-Object Hash, Path
+```
+
+Els hashes de `foto.jpg` i `apunts.pdf` coincidien exactament amb els de
+`originals.txt`. El format ràpid només havia esborrat l'índex; les dades
+seguien físicament al disc.
+
+**Obrir la porta 2.** Amb els fitxers recuperats a `recup_dir.1`, vaig executar
+l'script:
+
+```
+powershell -ExecutionPolicy Bypass -File C:\duel\porta.ps1 2
+```
+
+```
+Porta 2 oberta. Clau de l'assalt 2 = ????
+```
+
+**Segona clau guanyada: `????`.**
+
+![Hashes dels originals i dels fitxers recuperats iguals, i la porta 2 oberta](captures/04-duel-assalt2-hashes-porta.png)
+
+**Format complet.** Vaig tornar a fer clic dret sobre `PROVES (G:)`,
+**Formatear...**, però ara vaig **desmarcar** l'opció **Formato rápido** i vaig
+prémer **Iniciar**. Va trigar molt més: des de Windows Vista, el format complet
+escriu zeros a tot el disc — és l'equivalent del `dd if=/dev/zero` que vaig fer
+a Ubuntu, però Windows ho fa sol.
+
+**Recuperació fallida (format complet).** Vaig crear una carpeta nova per al
+segon intent:
+
+```powershell
+New-Item -ItemType Directory C:\duel\despres
+```
+
+Vaig tornar a passar QPhotoRec amb la carpeta de destí `C:\duel\despres`. Quan
+va acabar vaig comprovar el resultat:
+
+```powershell
+Get-ChildItem C:\duel\despres -Recurse
+```
+
+Només sortia `report.xml`. No havia trobat cap fitxer. Els zeros del format
+complet havien sobreescrit les dades físiques i ja no es podien recuperar.
+
+![Carpeta despres sense cap fitxer recuperat](captures/05-duel-assalt2-despres-buit.png)
+
+#### Marcador de l'assalt 2
+
+Windows guanya en que el format complet esborra les dades de veritat sense cap
+ordre addicional: n'hi ha prou de desmarcar un tiquet. Ubuntu guanya en que
+totes les eines (`dd`, `strings`, `sha256sum`) ja estan al sistema sense haver
+de descarregar res; a Windows hem hagut de baixar TestDisk d'una web externa.
