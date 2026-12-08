@@ -1203,6 +1203,147 @@ Amb això la missió PixelForge d'usuaris i grups queda acabada: tres
 usuaris finals (`nvidal`, `pau`, `marc`) i tres grups (`programadors`,
 `artistes`, `testers`), llestos per a la pràctica de permisos.
 
+## Entorn d'usuari i valors per defecte
+
+Missió «PixelForge» (2a part): ara que els usuaris i grups bàsics ja estan
+creats, toca personalitzar l'entorn dels terminals i ajustar els valors per
+defecte que rep cada usuari nou quan arriba a l'empresa. Ho faré pas a pas
+seguint la guia de la missió.
+
+Cada terminal bash té dos fitxers de configuració clau: **`.bashrc`** (s'executa
+en cada terminal nou, no-login) i **`.profile`** (s'executa en les sessions de
+login). El directori **`/etc/skel`** conté la plantilla que es copia a la carpeta
+personal de cada usuari nou quan es crea el compte.
+
+**Nivell 0.** Vaig explorar els fitxers invisibles de la meva carpeta personal
+i el contingut de `/etc/skel` per entendre quin és el punt de partida:
+```
+ls -a ~
+ls -la /etc/skel
+sudo diff /etc/skel/.bashrc /home/pau/.bashrc
+```
+
+La carpeta `/etc/skel` tenia tres fitxers (`.bash_logout`, `.bashrc` i
+`.profile`), i el `diff` va confirmar que la còpia al `/home/pau` era
+idèntica a la plantilla, sense cap diferència.
+
+![ls -a de la carpeta personal, ls -la /etc/skel amb tres fitxers, i diff que confirma que els fitxers són iguals](captures/118-entorn-captura1-skel-ls-diff.png)
+
+**Nivell 1.** Vaig llegir la configuració actual del `.bashrc` per entendre
+quins àlies i variables d'historial ja hi havia definits:
+```
+grep -n alias ~/.bashrc
+type ll
+grep -n HIST ~/.bashrc
+```
+
+El `.bashrc` ja tenia àlies per a `fgrep`, `egrep`, `ll` (= `ls -alF`),
+`la` i `l`. La variable `HISTCONTROL=ignoreboth` fa que el historial no
+desi les línies duplicades ni les que comencen per espai. `HISTSIZE=1000`
+limita el nombre d'ordres desades en memòria, i `HISTFILESIZE=2000`
+les desades al fitxer.
+
+![grep -n alias mostrant els àlies del .bashrc, type ll i grep -n HIST amb els valors HISTCONTROL, HISTSIZE i HISTFILESIZE](captures/119-entorn-captura2-alias-hist.png)
+
+**Nivell 2.** Vaig personalitzar el meu terminal afegint quatre línies al
+final del `.bashrc`:
+```bash
+PS1="[ADMIN] $PS1"
+alias nous='tail -4 /etc/passwd'
+echo "Hola, $USER. Recorda que ets l'administrador."
+```
+
+En obrir un terminal nou, el `.bashrc` s'executa automàticament: apareix el
+missatge de benvinguda i el prompt passa a mostrar `[ADMIN]` al davant.
+L'àlies `nous` mostra els quatre últims usuaris creats al sistema:
+
+![Terminal nou amb missatge Hola alumnat, prompt [ADMIN] alumnat@insebre:~$ i resultat de l'àlies nous mostrant ona, quim, biel i jana](captures/120-entorn-captura3-admin-prompt-nous.png)
+
+**Nivell 3.** Vaig aprendre la diferència entre **login shell** i **terminal
+normal**. Vaig afegir un missatge de comiat al `.bash_logout`:
+```bash
+echo 'echo "Fins aviat, $USER. Sessio tancada."' >> ~/.bash_logout
+```
+
+Verificació: l'àlies `nous` no existeix per a l'usuari `pau` (que té el
+seu propi `.bashrc` sense la personalització). En un terminal normal,
+`shopt login_shell` retorna `off`; en un login shell (`bash --login`),
+retorna `on`. En tancar el login shell, el `.bash_logout` s'executa i
+apareix el missatge de comiat.
+
+![su - pau intentant usar nous i fallant, shopt login_shell off en terminal normal, shopt login_shell on en bash --login, i missatge Fins aviat alumnat en tancar el login shell](captures/121-entorn-captura4-login-shell-comiat.png)
+
+**Nivell 4.** Vaig preparar el **kit de benvinguda** a `/etc/skel` perquè
+tots els usuaris nous el rebin automàticament en crear el seu compte:
+```bash
+sudo tee /etc/skel/BENVINGUDA.txt    # fitxer d'instruccions
+sudo mkdir /etc/skel/projectes       # carpeta de projectes
+# Al .bashrc del skel:
+PS1="[PixelForge] $PS1"
+alias projectes='cd ~/projectes'
+alias ajuda='cat ~/BENVINGUDA.txt'
+```
+
+El `diff` confirma que el `.bashrc` del skel ara té quatre línies noves
+respecte a la còpia de seguretat.
+
+![ls -la /etc/skel amb BENVINGUDA.txt i la carpeta projectes, i diff mostrant les quatre línies noves del kit: PS1=[PixelForge], alias projectes i alias ajuda](captures/122-entorn-captura5-skel-kit.png)
+
+**Nivell 5.** Vaig crear l'usuari `ona` amb `adduser` i vaig verificar que
+rebia el kit de benvinguda automàticament (gràcies a la còpia de `/etc/skel`).
+En canvi, `nvidal`, creat a la pràctica anterior, no tenia el kit perquè va
+ser creat abans que el modifiquéssim.
+
+![su - ona amb missatge de benvinguda PixelForge, prompt [PixelForge] ona@insebre, resultat de l'àlies ajuda mostrant BENVINGUDA.txt, i ls /home/nvidal sense el kit](captures/123-entorn-captura6-ona-primer-dia.png)
+
+**Nivell 6.** La comanda `useradd` (sense paràmetres especials) usa
+`/bin/sh` com a shell per defecte, però nosaltres volem `/bin/bash`. Vaig
+canviar el valor per defecte amb:
+```bash
+sudo useradd -D -s /bin/bash
+```
+
+Prèviament vaig crear `quim` amb `useradd` sense l'opció `-s` per veure
+que sortia amb `/bin/sh`, el vaig esborrar i el vaig tornar a crear un cop
+fet el canvi de defecte. La segona vegada, `getent passwd quim` ja mostrà
+`/bin/bash`, i entrant com a `quim` rebia el kit del skel.
+
+![useradd -D mostrant SHELL=/bin/sh, quim creat amb /bin/sh, canvi a /bin/bash amb useradd -D -s, quim recreat amb /bin/bash i su - quim amb el kit PixelForge](captures/124-entorn-captura7-useradd-quim-bash.png)
+
+**Nivell 7.** La comanda `adduser` pot afegir automàticament els usuaris
+nous a grups suplementaris. Vaig configurar `/etc/adduser.conf`:
+```bash
+EXTRA_GROUPS="pixelforge"
+ADD_EXTRA_GROUPS=1
+```
+
+Vaig crear l'usuari `biel` amb `adduser` i el sistema el va afegir
+automàticament al grup `pixelforge`. L'ordre `id biel` ho confirma:
+apareix `1006(pixelforge)` als seus grups, mentre que `id ona` (creada
+abans del canvi) no hi pertany.
+
+![adduser.conf amb EXTRA_GROUPS=pixelforge i ADD_EXTRA_GROUPS=1, adduser biel afegint-lo automàticament a pixelforge, i id biel vs id ona mostrant la diferència de grups](captures/125-entorn-captura8-adduser-biel-pixelforge.png)
+
+**Nivell 8.** Vaig establir les **normes de caducitat de contrasenyes** per
+a tota l'empresa editant `/etc/login.defs`:
+```
+PASS_MAX_DAYS   90    # la contrasenya caduca als 90 dies
+PASS_MIN_DAYS    0    # es pot canviar en qualsevol moment
+PASS_WARN_AGE   14    # avís 14 dies abans que caduqui
+```
+
+Aquests valors afecten els usuaris creats a partir d'ara. L'usuari `jana`,
+creat amb les normes noves, mostra un màxim de 90 dies i un avís de 14 dies
+(`chage -l jana`). En canvi, `ona`, creada amb les normes anteriors, té
+99999 dies (pràcticament sense caducitat) i un avís de 7 dies.
+
+![grep PASS_ /etc/login.defs mostrant 90, 0 i 14, chage -l jana amb 90 dies màxim i 14 d'avís, i chage -l ona amb 99999 i 7](captures/126-entorn-captura9-login-defs-chage.png)
+
+Amb això queda completada la missió PixelForge d'entorn d'usuari: cada
+treballador nou rep el kit de benvinguda automàticament, el grup
+`pixelforge` s'assigna sol, i les contrasenyes segueixen les normes de
+l'empresa.
+
 ## Gestió de permisos
 
 Missió «PixelForge» (3a part): a l'estudi de videojocs tothom pot llegir i
