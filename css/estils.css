@@ -321,6 +321,16 @@ h1, h2 { color: var(--mari); }
 }
 #contingut-md .carregant { color: var(--tinta-suau); font-style: italic; }
 #contingut-md .error-contingut { color: #b3261e; font-weight: 600; }
+#contingut-md blockquote {
+  background: var(--fons);
+  border-left: 4px solid var(--ambre);
+  border-radius: 0 var(--radi) var(--radi) 0;
+  margin: 14px 0;
+  padding: 10px 16px;
+  color: var(--tinta-suau);
+  font-size: 0.93rem;
+}
+#contingut-md blockquote p { margin: 0; }
 
 /* ---------- Peu de pàgina: llicència i autoria (fix a totes les pàgines) ---------- */
 footer.peu {
