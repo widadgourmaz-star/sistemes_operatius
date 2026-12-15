@@ -509,6 +509,40 @@ sn: Pixel
 El `gidNumber` 10002 és el dels miners. La contrasenya no surt, perquè una
 cerca anònima no la pot llegir.
 
+## Pràctica 1 · Nivell 5: L'ordinador de joc
+
+Al client comprovem que té adreça a la xarxa interna i que arriba al servidor.
+Abans de canviar res, `getent passwd pixel` no respon: per a aquest ordinador,
+en Pixel no existeix.
+
+![El client amb l'adreça 192.168.56.110, el ping al servidor i getent passwd pixel sense resposta](captures/15-practica1-client-abans.png)
+
+Instal·lem els paquets que fan de pont amb el servidor i fem que es creï la
+carpeta personal de cada jugador la primera vegada que entri:
+
+```
+sudo apt install libnss-ldapd libpam-ldapd ldap-utils
+sudo pam-auth-update --enable mkhomedir
+```
+
+La configuració dels paquets és aquesta:
+
+| Dada | Valor |
+|---|---|
+| URI del servidor LDAP | `ldap://192.168.56.10/` |
+| Base de cerca | `dc=terracub,dc=cat` |
+| Serveis de noms | `passwd`, `group` i `shadow` |
+
+**Comprovació:** Ara el client ja coneix en Pixel:
+
+![getent i id mostren en Pixel, grep a /etc/passwd no respon, nsswitch.conf té ldap i su entra com a pixel](captures/16-practica1-client-unit-domini.png)
+
+- `getent passwd pixel` respon amb la seva línia, que ve del servidor.
+- `grep pixel /etc/passwd` no respon res, perquè en Pixel no és un usuari local.
+- `id pixel` diu que el seu grup és `miners`.
+- A `/etc/nsswitch.conf` les tres línies acaben en `ldap`.
+- `su - pixel` accepta la contrasenya del domini i entra a `/home/pixel`.
+
 ## Fonts
 
 Els enllaços s'han comprovat el 26 de novembre de 2026.
