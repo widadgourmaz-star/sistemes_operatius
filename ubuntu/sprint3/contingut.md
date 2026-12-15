@@ -343,6 +343,58 @@ Abans de començar la pràctica 1, repassem la llista:
 - Totes dues estan actualitzades i tenen una instantània.
 - Recordem l'usuari i la contrasenya de cadascuna.
 
+## Pràctica 1 · Nivell 0: La xarxa del clan
+
+Amb les dues màquines creades, el primer pas de la pràctica 1 és la xarxa
+interna `192.168.56.0/24`, amb una adreça fixa per al servidor.
+
+| Màquina | Adreça a la xarxa interna |
+|---|---|
+| L'ordinador físic | `192.168.56.1` |
+| `terracub-servidor` | `192.168.56.10` (fixa) |
+| `terracub-client` | Per DHCP, a partir de `192.168.56.101` |
+
+**A VirtualBox.** La xarxa `vboxnet0` té l'adreça `192.168.56.1` i el
+servidor DHCP habilitat. A les dues màquines, l'Adaptador 1 continua en NAT,
+que dona internet, i l'Adaptador 2 és de tipus **solo anfitrión**, connectat
+a `vboxnet0`.
+
+**Al servidor.** Engeguem la màquina i entrem amb el nostre usuari:
+
+![Pantalla d'inici de sessió d'Ubuntu Server 26.04.1](captures/01-practica1-login-servidor.png)
+
+Mirem les targetes de xarxa i posem l'adreça fixa a la segona, `enp0s8`:
+
+```
+ip -br a
+sudo netplan set ethernets.enp0s8.dhcp4=false
+sudo netplan set "ethernets.enp0s8.addresses=[192.168.56.10/24]"
+sudo netplan apply
+```
+
+![ip -br a amb enp0s8 a 192.168.56.109 i les ordres de netplan demanant la contrasenya](captures/02-practica1-netplan-adreca-fixa.png)
+
+Abans del canvi, `enp0s8` tenia l'adreça `192.168.56.109`, donada pel DHCP.
+Les tres ordres de `netplan` s'han encadenat amb `&&` en una sola línia.
+
+Després del canvi, `enp0s8` ja té l'adreça `192.168.56.10/24`:
+
+![enp0s8 amb l'adreça 192.168.56.10/24 i els serveis ssh.socket i ssh.service que no existeixen](captures/03-practica1-ip-fixa-sense-ssh.png)
+
+El `ping` des de l'ordinador físic responia, però `ssh` deia `Connection
+refused`. La mateixa captura explica el motiu: `ssh.socket` i `ssh.service`
+no existeixen, perquè l'OpenSSH no estava instal·lat. Ho arreglem amb:
+
+```
+sudo apt update
+sudo apt install openssh-server
+```
+
+![Final de la instal·lació d'openssh-server](captures/04-practica1-openssh-installat.png)
+
+**Comprovació:** Des de l'ordinador físic, el servidor respon al `ping` i el
+port del SSH ja accepta connexions.
+
 ## Fonts
 
 Els enllaços s'han comprovat el 26 de novembre de 2026.
