@@ -395,6 +395,70 @@ sudo apt install openssh-server
 **Comprovació:** Des de l'ordinador físic, el servidor respon al `ping` i el
 port del SSH ja accepta connexions.
 
+## Pràctica 1 · Nivell 1: El món
+
+Instal·lem el servidor LDAP, que guarda la llista única d'usuaris i grups, i
+creem el domini `terracub.cat`.
+
+```
+sudo apt install slapd ldap-utils
+sudo dpkg-reconfigure slapd
+```
+
+A les preguntes de `dpkg-reconfigure` el domini és `terracub.cat` i
+l'organització, `Terracub`. Després comprovem que el domini existeix i que hi
+podem entrar com a administrador:
+
+![slapcat mostra dc=terracub,dc=cat i ldapwhoami respon cn=admin,dc=terracub,dc=cat](captures/05-practica1-domini-ldapwhoami.png)
+
+`dc=terracub,dc=cat` és el nom complet del domini, i `cn=admin` és l'únic
+usuari que pot escriure a la llista. L'opció `-W` fa que demani la
+contrasenya en lloc d'escriure-la a la vista.
+
+## Pràctica 1 · Nivell 2: Zones i equips
+
+El fitxer `~/terracub/estructura.ldif` descriu les dues unitats organitzatives
+i els tres grups:
+
+| Nom | Tipus | gidNumber |
+|---|---|---|
+| `ou=jugadors` | Unitat organitzativa | |
+| `ou=grups` | Unitat organitzativa | |
+| `cn=operadors` | Grup | 10000 |
+| `cn=constructors` | Grup | 10001 |
+| `cn=miners` | Grup | 10002 |
+
+L'afegim a la llista amb `ldapadd`:
+
+![ldapadd afegint les dues unitats organitzatives i els tres grups](captures/06-practica1-ldapadd-zones-equips.png)
+
+**Comprovació:** `ldapsearch` ensenya sis noms, que són el domini, les dues
+zones i els tres equips:
+
+![ldapsearch amb els sis noms del directori](captures/07-practica1-ldapsearch-sis-noms.png)
+
+El `grep .` del final només treu les línies en blanc.
+
+## Pràctica 1 · Nivell 3: El panell
+
+Instal·lem LDAP Account Manager al servidor i hi preparem el castellà:
+
+```
+sudo apt install ldap-account-manager
+sudo locale-gen es_ES.UTF-8
+```
+
+El fitxer `lam.conf` ve preparat per a un domini d'exemple. Amb `sed` hi posem
+el nostre domini, l'administrador `admin`, les zones `jugadors` i `grups` i
+l'idioma castellà. Ha quedat així:
+
+![Configuració de lam.conf amb el domini terracub.cat, l'idioma es_ES i les zones](captures/08-practica1-lam-conf.png)
+
+Reiniciem el servidor web amb `sudo systemctl restart apache2` i obrim
+`http://192.168.56.10/lam` al navegador de l'ordinador físic:
+
+![Pantalla d'entrada de LDAP Account Manager en castellà amb l'usuari admin](captures/09-practica1-lam-login.png)
+
 ## Fonts
 
 Els enllaços s'han comprovat el 26 de novembre de 2026.
