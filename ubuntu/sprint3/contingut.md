@@ -459,6 +459,56 @@ Reiniciem el servidor web amb `sudo systemctl restart apache2` i obrim
 
 ![Pantalla d'entrada de LDAP Account Manager en castellà amb l'usuari admin](captures/09-practica1-lam-login.png)
 
+Entrem amb l'administrador i, a **Cuentas**, **Grupos**, hi ha els tres equips
+amb els seus números. El panell llegeix la mateixa llista que `ldapsearch`:
+
+![Llista de grups del panell amb constructors 10001, miners 10002 i operadors 10000](captures/10-practica1-lam-grups.png)
+
+A **Herramientas**, **Visor del arbol** es veu el domini sencer:
+
+![Arbre del domini amb les zones grups i jugadors i els tres equips](captures/11-practica1-lam-arbre.png)
+
+## Pràctica 1 · Nivell 4: El primer jugador
+
+A **Cuentas**, **Usuarios**, **Nuevo usuario** creem en Pixel. A la pestanya
+Personal només omplim **Apellido**, que és obligatori. A la pestanya Unix el
+grup primari és `miners`:
+
+![Fitxa Unix amb l'usuari pixel, el grup miners, /home/$user i /bin/bash](captures/12-practica1-pixel-fitxa-unix.png)
+
+Li posem la contrasenya amb **Establecer contraseña** i premem **Guardar**.
+Fins que no surt aquest missatge, el jugador no existeix:
+
+![Operación de LDAP exitosa. La cuenta se creó exitosamente.](captures/13-practica1-pixel-creat.png)
+
+A l'arbre ja surt dins de `ou=jugadors`:
+
+![Entrada uid=pixel a l'arbre amb el gidNumber 10002 i la carpeta /home/pixel](captures/14-practica1-pixel-arbre.png)
+
+**Comprovació:** Busquem el jugador amb `ldapsearch`:
+
+```
+ldapsearch -x -LLL -H ldap://192.168.56.10 -b "ou=jugadors,dc=terracub,dc=cat" uid=pixel
+```
+
+```
+dn: uid=pixel,ou=jugadors,dc=terracub,dc=cat
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/pixel
+uid: pixel
+cn: Pixel
+uidNumber: 10000
+gidNumber: 10002
+sn: Pixel
+```
+
+El `gidNumber` 10002 és el dels miners. La contrasenya no surt, perquè una
+cerca anònima no la pot llegir.
+
 ## Fonts
 
 Els enllaços s'han comprovat el 26 de novembre de 2026.
