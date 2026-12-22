@@ -543,6 +543,29 @@ La configuració dels paquets és aquesta:
 - A `/etc/nsswitch.conf` les tres línies acaben en `ldap`.
 - `su - pixel` accepta la contrasenya del domini i entra a `/home/pixel`.
 
+## Pràctica 1 · Nivell 6: Entra en Pixel
+
+A la pantalla d'inici del client premem **¿No está en la lista?**, escrivim
+`pixel` i després la seva contrasenya:
+
+![Pantalla d'inici del client demanant la contrasenya del jugador pixel](captures/17-practica1-gdm-pixel.png)
+
+S'obre un escriptori nou, el d'en Pixel, en un ordinador que no té aquest
+usuari al seu `/etc/passwd`. Obrim un terminal amb **Ctrl+Alt+T**:
+
+![Terminal de pixel@client amb whoami i l'ordre estat](captures/18-practica1-pixel-whoami.png)
+
+El prompt ja diu `pixel@client`: l'equip es diu `client`, com demana el
+document inicial.
+
+**Comprovació final:** Passem la revisió amb `estat` des de l'escriptori
+d'en Pixel:
+
+![Resultat de l'ordre estat amb totes les comprovacions OK i SERVIDOR ONLINE](captures/19-practica1-estat-servidor-online.png)
+
+Les quinze comprovacions surten `[ OK ]` i la pantalla diu **SERVIDOR
+ONLINE. Practica 1 superada.**
+
 ## Fonts
 
 Els enllaços s'han comprovat el 26 de novembre de 2026.
